@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Main Page</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="main-page">
+  <main class="main-card" aria-live="polite">
+    <p class="main-eyebrow">Welcome</p>
+    <h1 class="main-title">Main Page</h1>
+    <p class="main-subtitle">You have signed in successfully with Google authentication.</p>
+
+    <div class="main-user" id="main-user">
+      <img id="main-photo" src="" alt="User profile">
+      <div>
+        <p id="main-name"></p>
+        <p id="main-email"></p>
+      </div>
+    </div>
+
+    <button id="main-logout" class="main-logout" type="button">Logout</button>
+  </main>
+
+  <script>
+    const SESSION_KEY = "google_user_session";
+
+    function getSession() {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) {
+        return null;
+      }
+
+      try {
+        return JSON.parse(raw);
+      } catch {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const user = getSession();
+      if (!user) {
+        window.location.href = "index.html";
+        return;
+      }
+
+      document.body.classList.add("is-ready");
+
+      const name = document.getElementById("main-name");
+      const email = document.getElementById("main-email");
+      const photo = document.getElementById("main-photo");
+
+      const displayName = user.name || "Google User";
+      name.textContent = displayName;
+      email.textContent = user.email || "";
+      photo.src = user.picture || ("https://ui-avatars.com/api/?name=" + encodeURIComponent(displayName));
+
+      const logout = document.getElementById("main-logout");
+      logout.addEventListener("click", () => {
+        localStorage.removeItem(SESSION_KEY);
+        document.body.classList.add("is-leaving");
+        setTimeout(() => {
+          window.location.href = "index.html";
+        }, 420);
+      });
+    });
+  </script>
+</body>
+</html>

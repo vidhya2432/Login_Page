@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Animation Login Form </title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="auth-page">
+      <div class="login">
+        <img src="login-bg.png" alt="login image" class="login__img">
+        <div class="login__bg-layer" aria-hidden="true"></div>
+
+        <form action="" class="login__form">
+          <h1 class="login__title">login</h1>
+
+          <div class="login__content">
+            <div class="login__box">
+              <i class="bx bx-lock-alt"></i>
+              
+              <div class="login__box-input">
+                <input type="email" required class="login__input" placeholder="">
+                <label for="" class="login__label">Username</label>
+              </div>
+            </div>
+
+            <div class="login__box">
+              <i class="ri-lock-2-line login__icon"></i>
+
+
+              <div class="login__box-input">
+                <input type="password" required class="login__input" id="login-pass" placeholder="">
+                <label for="" class="login__label">Password</label>
+                <i class="ri-eye-off-line login__eye" id="login-eye"></i>
+               </div>
+            </div>
+          </div>
+
+          <div class="login__check">
+            <div class="login__check-group">
+              <input type="checkbox" class="login__check-input">
+              <label for="" class="login__check-label">Remember me</label>
+            </div>
+
+              <a href="#" class="login__forgot">Forgot Password?</a>
+          </div>
+
+          <button type="submit" class="login__button">Login</button>
+
+          <div class="google-section">
+            <p class="google-title">or continue with Google</p>
+            <div id="google-signin" class="google-btn-host"></div>
+            <p id="google-status" class="google-status"></p>
+          </div>
+
+          <div id="user-panel" class="user-panel" hidden>
+            <img id="user-photo" class="user-avatar" src="" alt="User profile">
+            <div class="user-meta">
+              <p id="user-name" class="user-name"></p>
+              <p id="user-email" class="user-email"></p>
+            </div>
+            <button id="logout-btn" class="logout-btn" type="button">Logout</button>
+          </div>
+
+          <p class="login__register">
+            Don't have an account? <a href="#">Register</a>
+          </p>
+        </form>
+      </div>
+
+      <!--<============ Main Js ============-->
+
+      <script>
+        const GOOGLE_CLIENT_ID = "PASTE_YOUR_REAL_CLIENT_ID_HERE";
+        const SESSION_KEY = "google_user_session";
+
+        function updateGoogleStatus(message) {
+          const statusEl = document.getElementById("google-status");
+          if (statusEl) {
+            statusEl.textContent = message;
+          }
+        }
+
+        function decodeJwt(token) {
+          try {
+            const payload = token.split(".")[1];
+            const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+            const decoded = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+            return JSON.parse(decoded);
+          } catch {
+            return null;
+          }
+        }
+
+        function saveSession(user) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+        }
+
+        function getSession() {
+          const raw = localStorage.getItem(SESSION_KEY);
+          if (!raw) {
+            return null;
+          }
+
+          try {
+            return JSON.parse(raw);
+          } catch {
+            localStorage.removeItem(SESSION_KEY);
+            return null;
+          }
+        }
+
+        function renderUserPanel(user) {
+          const panel = document.getElementById("user-panel");
+          const photo = document.getElementById("user-photo");
+          const name = document.getElementById("user-name");
+          const email = document.getElementById("user-email");
+
+          if (!panel || !photo || !name || !email) {
+            return;
+          }
+
+          const displayName = user.name || "Google User";
+          name.textContent = displayName;
+          email.textContent = user.email || "";
+          photo.src = user.picture || ("https://ui-avatars.com/api/?name=" + encodeURIComponent(displayName));
+          panel.hidden = false;
+        }
+
+        function redirectToMainPage() {
+          document.body.classList.add("is-redirecting");
+          setTimeout(() => {
+            window.location.href = "main.html";
+          }, 720);
+        }
+
+        function handleGoogleCredential(response) {
+          if (!response || !response.credential) {
+            updateGoogleStatus("Google authentication failed.");
+            return;
+          }
+
+          const payload = decodeJwt(response.credential);
+          if (!payload) {
+            updateGoogleStatus("Could not validate Google response.");
+            return;
+          }
+
+          const user = {
+            name: payload.name || "Google User",
+            email: payload.email || "",
+            picture: payload.picture || ""
+          };
+
+          saveSession(user);
+          renderUserPanel(user);
+          updateGoogleStatus("Google login successful. Redirecting...");
+          redirectToMainPage();
+        }
+
+        function initGoogleAuth() {
+          const buttonHost = document.getElementById("google-signin");
+          if (!buttonHost) {
+            return;
+          }
+
+          if (GOOGLE_CLIENT_ID === "PASTE_YOUR_REAL_CLIENT_ID_HERE") {
+            updateGoogleStatus("");
+            return;
+          }
+
+          if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+            updateGoogleStatus("Google SDK not loaded. Refresh and try again.");
+            return;
+          }
+
+          window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredential
+          });
+
+          buttonHost.innerHTML = "";
+          window.google.accounts.id.renderButton(buttonHost, {
+            type: "standard",
+            shape: "pill",
+            theme: "outline",
+            text: "continue_with",
+            size: "large",
+            width: 280
+          });
+        }
+
+        function setupLogout() {
+          const logoutBtn = document.getElementById("logout-btn");
+          const panel = document.getElementById("user-panel");
+          if (!logoutBtn || !panel) {
+            return;
+          }
+
+          logoutBtn.addEventListener("click", () => {
+            localStorage.removeItem(SESSION_KEY);
+            panel.hidden = true;
+            updateGoogleStatus("Logged out.");
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+              window.google.accounts.id.disableAutoSelect();
+            }
+            initGoogleAuth();
+          });
+        }
+
+        function setupPasswordToggle() {
+          const input = document.getElementById("login-pass");
+          const iconEye = document.getElementById("login-eye");
+          if (!input || !iconEye) {
+            return;
+          }
+
+          iconEye.addEventListener("click", () => {
+            input.type = input.type === "password" ? "text" : "password";
+          });
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+          const form = document.querySelector(".login__form");
+          if (form) {
+            form.addEventListener("submit", (event) => {
+              event.preventDefault();
+            });
+          }
+
+          setupPasswordToggle();
+          setupLogout();
+
+          const existing = getSession();
+          if (existing) {
+            updateGoogleStatus("Session active. Redirecting...");
+            redirectToMainPage();
+            return;
+          }
+
+          const waitForGoogle = setInterval(() => {
+            if (window.google && window.google.accounts && window.google.accounts.id) {
+              clearInterval(waitForGoogle);
+              initGoogleAuth();
+            }
+          }, 120);
+
+          setTimeout(() => {
+            clearInterval(waitForGoogle);
+            if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+              updateGoogleStatus("Google Sign-In could not load.");
+            }
+          }, 5000);
+        });
+      </script>
+</body>
+</html>
