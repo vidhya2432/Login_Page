@@ -283,6 +283,14 @@ img {
   min-height: 1rem;
 }
 
+.google-status.is-success {
+  color: #1f8a52;
+}
+
+.google-status.is-error {
+  color: var(--danger);
+}
+
 .user-panel {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -359,6 +367,39 @@ img {
 
 .login__register a:hover {
   color: var(--blue-1);
+  text-decoration: underline;
+}
+
+.helper-form {
+  padding-top: 2rem;
+}
+
+.helper-content {
+  row-gap: 1.2rem;
+}
+
+.helper__box {
+  grid-template-columns: 1fr;
+}
+
+.auth-note {
+  margin: -0.6rem 0 1.3rem;
+  text-align: center;
+  font-size: var(--small-font-size);
+  color: var(--grey-ink);
+}
+
+.helper-links {
+  text-align: center;
+  font-size: var(--small-font-size);
+}
+
+.helper-link {
+  color: var(--blue-1);
+  font-weight: 600;
+}
+
+.helper-link:hover {
   text-decoration: underline;
 }
 

@@ -45,11 +45,11 @@
 
           <div class="login__check">
             <div class="login__check-group">
-              <input type="checkbox" class="login__check-input">
-              <label for="" class="login__check-label">Remember me</label>
+              <input type="checkbox" class="login__check-input" id="login-remember">
+              <label for="login-remember" class="login__check-label">Remember me</label>
             </div>
 
-              <a href="#" class="login__forgot">Forgot Password?</a>
+              <a href="forgot.html" class="login__forgot">Forgot Password?</a>
           </div>
 
           <button type="submit" class="login__button" id="login-submit">Login</button>
@@ -62,7 +62,7 @@
           </div>
 
           <p class="login__register">
-            Don't have an account? <a href="#">Register</a>
+            Don't have an account? <a href="register.html">Register</a>
           </p>
         </form>
       </div>
@@ -74,11 +74,51 @@
           document.querySelector('meta[name="google-client-id"]')?.content || ""
         ).trim();
         const SESSION_KEY = "google_user_session";
+        const API_BASE_URL = "";
+        const API_ENDPOINTS = {
+          login: "/api/auth/login"
+        };
 
-        function updateGoogleStatus(message) {
+        function buildApiUrl(path) {
+          if (/^https?:\/\//i.test(path)) {
+            return path;
+          }
+          const base = (API_BASE_URL || window.location.origin).replace(/\/+$/, "");
+          const normalizedPath = path.startsWith("/") ? path : "/" + path;
+          return base + normalizedPath;
+        }
+
+        async function postJson(path, payload) {
+          const response = await fetch(buildApiUrl(path), {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            credentials: "include",
+            body: JSON.stringify(payload)
+          });
+
+          let data = null;
+          try {
+            data = await response.json();
+          } catch {
+            data = null;
+          }
+
+          if (!response.ok) {
+            const message = (data && (data.message || data.error)) || ("Request failed with status " + response.status + ".");
+            throw new Error(message);
+          }
+
+          return data || {};
+        }
+
+        function updateGoogleStatus(message, isError) {
           const statusEl = document.getElementById("google-status");
           if (statusEl) {
             statusEl.textContent = message;
+            statusEl.classList.toggle("is-success", Boolean(message) && isError === false);
+            statusEl.classList.toggle("is-error", Boolean(message) && isError !== false);
           }
         }
 
@@ -110,6 +150,7 @@
           const form = document.querySelector(".login__form");
           const emailInput = document.getElementById("login-email");
           const passwordInput = document.getElementById("login-pass");
+          const rememberInput = document.getElementById("login-remember");
           const emailError = document.getElementById("email-error");
           const passwordError = document.getElementById("password-error");
           const submitBtn = document.getElementById("login-submit");
@@ -130,7 +171,7 @@
             }
           });
 
-          form.addEventListener("submit", (event) => {
+          form.addEventListener("submit", async (event) => {
             event.preventDefault();
 
             const email = emailInput.value.trim();
@@ -167,13 +208,34 @@
             const originalText = submitBtn.textContent;
             submitBtn.textContent = "Logging in...";
 
-            setTimeout(() => {
-              setFormStatus("Credentials look valid. Connect backend API to complete login.", false);
+            try {
+              const responseData = await postJson(API_ENDPOINTS.login, {
+                email,
+                password,
+                rememberMe: Boolean(rememberInput && rememberInput.checked)
+              });
+
+              const user = (responseData && responseData.user) || {
+                name: email.split("@")[0],
+                email,
+                picture: ""
+              };
+
+              saveSession(user);
+              setFormStatus("Login successful. Redirecting...", false);
+              redirectToMainPage();
+            } catch (error) {
+              setFormStatus(error && error.message ? error.message : "Login failed. Please try again.", true);
+            } finally {
               submitBtn.disabled = false;
               submitBtn.classList.remove("is-loading");
               submitBtn.textContent = originalText;
-            }, 900);
+            }
           });
+        }
+
+        function saveSession(user) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify(user));
         }
 
         function decodeJWT(token) {
@@ -190,10 +252,6 @@
           } catch {
             return null;
           }
-        }
-
-        function saveSession(user) {
-          localStorage.setItem(SESSION_KEY, JSON.stringify(user));
         }
 
         function getSession() {
@@ -221,27 +279,33 @@
           return /\.apps\.googleusercontent\.com$/.test(clientId);
         }
 
-        function handleCredentialResponse(response) {
-          if (!response || !response.credential) {
-            updateGoogleStatus("Google authentication failed.");
-            return;
-          }
-
-          // In production, send response.credential to backend for verification.
-          const payload = decodeJWT(response.credential);
+        function userFromGoogleCredential(credential) {
+          const payload = decodeJWT(credential);
           if (!payload) {
-            updateGoogleStatus("Could not validate Google response.");
-            return;
+            return null;
           }
 
-          const user = {
+          return {
             name: payload.name || "Google User",
             email: payload.email || "",
             picture: payload.picture || ""
           };
+        }
+
+        function handleCredentialResponse(response) {
+          if (!response || !response.credential) {
+            updateGoogleStatus("Google authentication failed.", true);
+            return;
+          }
+
+          const user = userFromGoogleCredential(response.credential);
+          if (!user) {
+            updateGoogleStatus("Could not decode Google credential.", true);
+            return;
+          }
 
           saveSession(user);
-          updateGoogleStatus("Google login successful. Redirecting...");
+          updateGoogleStatus("Google login successful. Redirecting...", false);
           redirectToMainPage();
         }
 
@@ -253,12 +317,12 @@
 
           if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === "PASTE_YOUR_REAL_CLIENT_ID_HERE" || !isValidGoogleClientId(GOOGLE_CLIENT_ID)) {
             buttonHost.innerHTML = "";
-            updateGoogleStatus("Set a valid Google Client ID in the meta tag inside index.html.");
+            updateGoogleStatus("");
             return;
           }
 
           if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-            updateGoogleStatus("Google SDK not loaded. Refresh and try again.");
+            updateGoogleStatus("Google SDK not loaded. Refresh and try again.", true);
             return;
           }
 
@@ -276,6 +340,12 @@
             text: "sign_in_with",
             shape: "rectangular",
             logo_alignment: "left"
+          });
+
+          window.google.accounts.id.prompt((notification) => {
+            if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+              updateGoogleStatus("");
+            }
           });
 
           updateGoogleStatus("");
@@ -314,7 +384,7 @@
           setTimeout(() => {
             clearInterval(waitForGoogle);
             if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-              updateGoogleStatus("Google Sign-In could not load.");
+              updateGoogleStatus("Google Sign-In could not load.", true);
             }
           }, 5000);
         });

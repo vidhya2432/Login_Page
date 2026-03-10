@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-page">
+  <div class="login">
+    <img src="login-bg.png" alt="login image" class="login__img">
+    <div class="login__bg-layer" aria-hidden="true"></div>
+
+    <form class="login__form helper-form" id="register-form" novalidate>
+      <h1 class="login__title">Create Account</h1>
+      <p class="auth-note">Create your account to continue.</p>
+
+      <div class="login__content helper-content">
+        <div class="login__box helper__box">
+          <div class="login__box-input">
+            <input type="text" required class="login__input" id="register-name" name="name" autocomplete="name" placeholder="">
+            <label for="register-name" class="login__label">Full Name</label>
+          </div>
+        </div>
+        <p id="register-name-error" class="field-error" aria-live="polite"></p>
+
+        <div class="login__box helper__box">
+          <div class="login__box-input">
+            <input type="email" required class="login__input" id="register-email" name="email" autocomplete="email" placeholder="">
+            <label for="register-email" class="login__label">Email</label>
+          </div>
+        </div>
+        <p id="register-email-error" class="field-error" aria-live="polite"></p>
+
+        <div class="login__box helper__box">
+          <div class="login__box-input">
+            <input type="password" required class="login__input" id="register-pass" name="password" autocomplete="new-password" placeholder="">
+            <label for="register-pass" class="login__label">Password</label>
+          </div>
+        </div>
+        <p id="register-pass-error" class="field-error" aria-live="polite"></p>
+
+        <div class="login__box helper__box">
+          <div class="login__box-input">
+            <input type="password" required class="login__input" id="register-confirm-pass" name="confirmPassword" autocomplete="new-password" placeholder="">
+            <label for="register-confirm-pass" class="login__label">Confirm Password</label>
+          </div>
+        </div>
+        <p id="register-confirm-pass-error" class="field-error" aria-live="polite"></p>
+      </div>
+
+      <button type="submit" class="login__button" id="register-submit">Create Account</button>
+      <p id="register-status" class="form-status" aria-live="polite"></p>
+
+      <p class="helper-links">
+        <a href="index.html" class="helper-link">Back to Login</a>
+      </p>
+    </form>
+  </div>
+
+  <script>
+    const API_BASE_URL = "";
+    const REGISTER_ENDPOINT = "/api/auth/register";
+
+    function buildApiUrl(path) {
+      if (/^https?:\/\//i.test(path)) {
+        return path;
+      }
+      const base = (API_BASE_URL || window.location.origin).replace(/\/+$/, "");
+      const normalizedPath = path.startsWith("/") ? path : "/" + path;
+      return base + normalizedPath;
+    }
+
+    async function postJson(path, payload) {
+      const response = await fetch(buildApiUrl(path), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        credentials: "include",
+        body: JSON.stringify(payload)
+      });
+
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok) {
+        const message = (data && (data.message || data.error)) || ("Request failed with status " + response.status + ".");
+        throw new Error(message);
+      }
+
+      return data || {};
+    }
+
+    function setFieldError(inputEl, errorEl, message) {
+      const box = inputEl ? inputEl.closest(".login__box") : null;
+      if (box) {
+        box.classList.toggle("is-invalid", Boolean(message));
+      }
+      if (errorEl) {
+        errorEl.textContent = message || "";
+      }
+    }
+
+    function setFormStatus(message, isError) {
+      const statusEl = document.getElementById("register-status");
+      if (!statusEl) {
+        return;
+      }
+      statusEl.textContent = message || "";
+      statusEl.classList.toggle("is-error", Boolean(isError));
+      statusEl.classList.toggle("is-success", Boolean(message) && !isError);
+    }
+
+    function isValidEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("register-form");
+      const nameInput = document.getElementById("register-name");
+      const emailInput = document.getElementById("register-email");
+      const passInput = document.getElementById("register-pass");
+      const confirmPassInput = document.getElementById("register-confirm-pass");
+      const nameError = document.getElementById("register-name-error");
+      const emailError = document.getElementById("register-email-error");
+      const passError = document.getElementById("register-pass-error");
+      const confirmPassError = document.getElementById("register-confirm-pass-error");
+      const submitBtn = document.getElementById("register-submit");
+
+      if (!form || !nameInput || !emailInput || !passInput || !confirmPassInput || !nameError || !emailError || !passError || !confirmPassError || !submitBtn) {
+        return;
+      }
+
+      [nameInput, emailInput, passInput, confirmPassInput].forEach((inputEl) => {
+        inputEl.addEventListener("input", () => {
+          const currentError = document.getElementById(inputEl.id + "-error");
+          if (currentError && currentError.textContent) {
+            setFieldError(inputEl, currentError, "");
+          }
+        });
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const name = nameInput.value.trim();
+        const email = emailInput.value.trim();
+        const password = passInput.value;
+        const confirmPassword = confirmPassInput.value;
+        let hasError = false;
+
+        setFormStatus("", false);
+        setFieldError(nameInput, nameError, "");
+        setFieldError(emailInput, emailError, "");
+        setFieldError(passInput, passError, "");
+        setFieldError(confirmPassInput, confirmPassError, "");
+
+        if (!name) {
+          setFieldError(nameInput, nameError, "Full name is required.");
+          hasError = true;
+        }
+
+        if (!email) {
+          setFieldError(emailInput, emailError, "Email is required.");
+          hasError = true;
+        } else if (!isValidEmail(email)) {
+          setFieldError(emailInput, emailError, "Enter a valid email address.");
+          hasError = true;
+        }
+
+        if (!password) {
+          setFieldError(passInput, passError, "Password is required.");
+          hasError = true;
+        } else if (password.length < 6) {
+          setFieldError(passInput, passError, "Password must be at least 6 characters.");
+          hasError = true;
+        }
+
+        if (!confirmPassword) {
+          setFieldError(confirmPassInput, confirmPassError, "Confirm your password.");
+          hasError = true;
+        } else if (password !== confirmPassword) {
+          setFieldError(confirmPassInput, confirmPassError, "Passwords do not match.");
+          hasError = true;
+        }
+
+        if (hasError) {
+          setFormStatus("Please fix the highlighted fields.", true);
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.classList.add("is-loading");
+        const originalText = submitBtn.textContent;
+        submitBtn.textContent = "Creating account...";
+
+        try {
+          const responseData = await postJson(REGISTER_ENDPOINT, {
+            name,
+            email,
+            password,
+            confirmPassword
+          });
+
+          setFormStatus(
+            (responseData && responseData.message) || "Account created successfully. You can login now.",
+            false
+          );
+          form.reset();
+        } catch (error) {
+          setFormStatus(error && error.message ? error.message : "Registration failed. Please try again.", true);
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove("is-loading");
+          submitBtn.textContent = originalText;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

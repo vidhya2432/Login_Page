@@ -66,6 +66,9 @@
       logout.addEventListener("click", () => {
         if (window.google && window.google.accounts && window.google.accounts.id) {
           window.google.accounts.id.disableAutoSelect();
+          if (user.email) {
+            window.google.accounts.id.revoke(user.email, () => {});
+          }
         }
         localStorage.removeItem(SESSION_KEY);
         document.body.classList.add("is-leaving");
