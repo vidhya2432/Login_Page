@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <meta name="google-client-id" content="PASTE_YOUR_REAL_CLIENT_ID_HERE">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="auth-page">
@@ -15,7 +16,7 @@
         <img src="login-bg.png" alt="login image" class="login__img">
         <div class="login__bg-layer" aria-hidden="true"></div>
 
-        <form action="" class="login__form">
+        <form action="" class="login__form" novalidate>
           <h1 class="login__title">login</h1>
 
           <div class="login__content">
@@ -23,21 +24,23 @@
               <i class="bx bx-lock-alt"></i>
               
               <div class="login__box-input">
-                <input type="email" required class="login__input" placeholder="">
-                <label for="" class="login__label">Username</label>
+                <input type="email" required class="login__input" id="login-email" name="email" autocomplete="email" placeholder="">
+                <label for="login-email" class="login__label">Email</label>
               </div>
             </div>
+            <p id="email-error" class="field-error" aria-live="polite"></p>
 
             <div class="login__box">
               <i class="ri-lock-2-line login__icon"></i>
 
 
               <div class="login__box-input">
-                <input type="password" required class="login__input" id="login-pass" placeholder="">
-                <label for="" class="login__label">Password</label>
+                <input type="password" required class="login__input" id="login-pass" name="password" autocomplete="current-password" placeholder="">
+                <label for="login-pass" class="login__label">Password</label>
                 <i class="ri-eye-off-line login__eye" id="login-eye"></i>
                </div>
             </div>
+            <p id="password-error" class="field-error" aria-live="polite"></p>
           </div>
 
           <div class="login__check">
@@ -49,21 +52,13 @@
               <a href="#" class="login__forgot">Forgot Password?</a>
           </div>
 
-          <button type="submit" class="login__button">Login</button>
+          <button type="submit" class="login__button" id="login-submit">Login</button>
+          <p id="login-form-status" class="form-status" aria-live="polite"></p>
 
           <div class="google-section">
             <p class="google-title">or continue with Google</p>
             <div id="google-signin" class="google-btn-host"></div>
             <p id="google-status" class="google-status"></p>
-          </div>
-
-          <div id="user-panel" class="user-panel" hidden>
-            <img id="user-photo" class="user-avatar" src="" alt="User profile">
-            <div class="user-meta">
-              <p id="user-name" class="user-name"></p>
-              <p id="user-email" class="user-email"></p>
-            </div>
-            <button id="logout-btn" class="logout-btn" type="button">Logout</button>
           </div>
 
           <p class="login__register">
@@ -75,7 +70,9 @@
       <!--<============ Main Js ============-->
 
       <script>
-        const GOOGLE_CLIENT_ID = "PASTE_YOUR_REAL_CLIENT_ID_HERE";
+        const GOOGLE_CLIENT_ID = (
+          document.querySelector('meta[name="google-client-id"]')?.content || ""
+        ).trim();
         const SESSION_KEY = "google_user_session";
 
         function updateGoogleStatus(message) {
@@ -85,11 +82,110 @@
           }
         }
 
-        function decodeJwt(token) {
+        function setFieldError(inputEl, errorEl, message) {
+          const box = inputEl ? inputEl.closest(".login__box") : null;
+          if (box) {
+            box.classList.toggle("is-invalid", Boolean(message));
+          }
+          if (errorEl) {
+            errorEl.textContent = message || "";
+          }
+        }
+
+        function setFormStatus(message, isError) {
+          const statusEl = document.getElementById("login-form-status");
+          if (!statusEl) {
+            return;
+          }
+          statusEl.textContent = message || "";
+          statusEl.classList.toggle("is-error", Boolean(isError));
+          statusEl.classList.toggle("is-success", Boolean(message) && !isError);
+        }
+
+        function isValidEmail(email) {
+          return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+
+        function setupFormValidation() {
+          const form = document.querySelector(".login__form");
+          const emailInput = document.getElementById("login-email");
+          const passwordInput = document.getElementById("login-pass");
+          const emailError = document.getElementById("email-error");
+          const passwordError = document.getElementById("password-error");
+          const submitBtn = document.getElementById("login-submit");
+
+          if (!form || !emailInput || !passwordInput || !emailError || !passwordError || !submitBtn) {
+            return;
+          }
+
+          emailInput.addEventListener("input", () => {
+            if (emailError.textContent) {
+              setFieldError(emailInput, emailError, "");
+            }
+          });
+
+          passwordInput.addEventListener("input", () => {
+            if (passwordError.textContent) {
+              setFieldError(passwordInput, passwordError, "");
+            }
+          });
+
+          form.addEventListener("submit", (event) => {
+            event.preventDefault();
+
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+            let hasError = false;
+
+            setFormStatus("", false);
+            setFieldError(emailInput, emailError, "");
+            setFieldError(passwordInput, passwordError, "");
+
+            if (!email) {
+              setFieldError(emailInput, emailError, "Email is required.");
+              hasError = true;
+            } else if (!isValidEmail(email)) {
+              setFieldError(emailInput, emailError, "Enter a valid email address.");
+              hasError = true;
+            }
+
+            if (!password) {
+              setFieldError(passwordInput, passwordError, "Password is required.");
+              hasError = true;
+            } else if (password.length < 6) {
+              setFieldError(passwordInput, passwordError, "Password must be at least 6 characters.");
+              hasError = true;
+            }
+
+            if (hasError) {
+              setFormStatus("Please fix the highlighted fields.", true);
+              return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.classList.add("is-loading");
+            const originalText = submitBtn.textContent;
+            submitBtn.textContent = "Logging in...";
+
+            setTimeout(() => {
+              setFormStatus("Credentials look valid. Connect backend API to complete login.", false);
+              submitBtn.disabled = false;
+              submitBtn.classList.remove("is-loading");
+              submitBtn.textContent = originalText;
+            }, 900);
+          });
+        }
+
+        function decodeJWT(token) {
           try {
             const payload = token.split(".")[1];
             const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
-            const decoded = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+            const decoded = decodeURIComponent(
+              atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="))
+                .split("")
+                .map((char) => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2))
+                .join("")
+            );
             return JSON.parse(decoded);
           } catch {
             return null;
@@ -114,23 +210,6 @@
           }
         }
 
-        function renderUserPanel(user) {
-          const panel = document.getElementById("user-panel");
-          const photo = document.getElementById("user-photo");
-          const name = document.getElementById("user-name");
-          const email = document.getElementById("user-email");
-
-          if (!panel || !photo || !name || !email) {
-            return;
-          }
-
-          const displayName = user.name || "Google User";
-          name.textContent = displayName;
-          email.textContent = user.email || "";
-          photo.src = user.picture || ("https://ui-avatars.com/api/?name=" + encodeURIComponent(displayName));
-          panel.hidden = false;
-        }
-
         function redirectToMainPage() {
           document.body.classList.add("is-redirecting");
           setTimeout(() => {
@@ -138,13 +217,18 @@
           }, 720);
         }
 
-        function handleGoogleCredential(response) {
+        function isValidGoogleClientId(clientId) {
+          return /\.apps\.googleusercontent\.com$/.test(clientId);
+        }
+
+        function handleCredentialResponse(response) {
           if (!response || !response.credential) {
             updateGoogleStatus("Google authentication failed.");
             return;
           }
 
-          const payload = decodeJwt(response.credential);
+          // In production, send response.credential to backend for verification.
+          const payload = decodeJWT(response.credential);
           if (!payload) {
             updateGoogleStatus("Could not validate Google response.");
             return;
@@ -157,7 +241,6 @@
           };
 
           saveSession(user);
-          renderUserPanel(user);
           updateGoogleStatus("Google login successful. Redirecting...");
           redirectToMainPage();
         }
@@ -168,8 +251,9 @@
             return;
           }
 
-          if (GOOGLE_CLIENT_ID === "PASTE_YOUR_REAL_CLIENT_ID_HERE") {
-            updateGoogleStatus("");
+          if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === "PASTE_YOUR_REAL_CLIENT_ID_HERE" || !isValidGoogleClientId(GOOGLE_CLIENT_ID)) {
+            buttonHost.innerHTML = "";
+            updateGoogleStatus("Set a valid Google Client ID in the meta tag inside index.html.");
             return;
           }
 
@@ -180,36 +264,21 @@
 
           window.google.accounts.id.initialize({
             client_id: GOOGLE_CLIENT_ID,
-            callback: handleGoogleCredential
+            callback: handleCredentialResponse,
+            auto_select: false
           });
 
           buttonHost.innerHTML = "";
           window.google.accounts.id.renderButton(buttonHost, {
             type: "standard",
-            shape: "pill",
-            theme: "outline",
-            text: "continue_with",
             size: "large",
-            width: 280
+            theme: "outline",
+            text: "sign_in_with",
+            shape: "rectangular",
+            logo_alignment: "left"
           });
-        }
 
-        function setupLogout() {
-          const logoutBtn = document.getElementById("logout-btn");
-          const panel = document.getElementById("user-panel");
-          if (!logoutBtn || !panel) {
-            return;
-          }
-
-          logoutBtn.addEventListener("click", () => {
-            localStorage.removeItem(SESSION_KEY);
-            panel.hidden = true;
-            updateGoogleStatus("Logged out.");
-            if (window.google && window.google.accounts && window.google.accounts.id) {
-              window.google.accounts.id.disableAutoSelect();
-            }
-            initGoogleAuth();
-          });
+          updateGoogleStatus("");
         }
 
         function setupPasswordToggle() {
@@ -225,15 +294,8 @@
         }
 
         window.addEventListener("DOMContentLoaded", () => {
-          const form = document.querySelector(".login__form");
-          if (form) {
-            form.addEventListener("submit", (event) => {
-              event.preventDefault();
-            });
-          }
-
+          setupFormValidation();
           setupPasswordToggle();
-          setupLogout();
 
           const existing = getSession();
           if (existing) {

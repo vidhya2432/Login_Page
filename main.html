@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="main-page">
   <main class="main-card" aria-live="polite">
@@ -63,6 +64,9 @@
 
       const logout = document.getElementById("main-logout");
       logout.addEventListener("click", () => {
+        if (window.google && window.google.accounts && window.google.accounts.id) {
+          window.google.accounts.id.disableAutoSelect();
+        }
         localStorage.removeItem(SESSION_KEY);
         document.body.classList.add("is-leaving");
         setTimeout(() => {
